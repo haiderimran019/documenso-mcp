@@ -1,0 +1,60 @@
+{
+  "name": "@haiderimran019/documenso-mcp",
+  "version": "0.1.0",
+  "description": "Unofficial MCP server for Documenso (open-source e-signature). Not affiliated with Documenso.",
+  "type": "module",
+  "mcpName": "io.github.haiderimran019/documenso",
+  "bin": {
+    "documenso-mcp": "dist/stdio.js"
+  },
+  "main": "dist/server.js",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && chmod +x dist/stdio.js",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run tests/unit",
+    "test:watch": "vitest tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "documenso",
+    "e-signature",
+    "esignature"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/haiderimran019/documenso-mcp.git"
+  },
+  "homepage": "https://github.com/haiderimran019/documenso-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/haiderimran019/documenso-mcp/issues"
+  },
+  "author": "Haider Imran",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@modelcontextprotocol/inspector": "^2.19.0",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
