@@ -1,0 +1,17 @@
+# Used with Documenso's official docker/production/compose.yml to run a throwaway
+# Documenso for integration tests (CI, or locally via scripts/ci-documenso.sh).
+services:
+  documenso:
+    depends_on:
+      mailpit:
+        condition: service_started
+    volumes:
+      - ./cert.p12:/opt/documenso/cert.p12:ro
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '${MAILPIT_PORT:-8025}:8025'
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'

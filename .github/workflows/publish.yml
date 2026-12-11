@@ -1,0 +1,82 @@
+# Publishes to npm and the official MCP Registry, and attaches the .mcpb to a GitHub
+# release, when you push a version tag (e.g. `git tag v0.1.1 && git push origin v0.1.1`).
+# Follows https://modelcontextprotocol.io/registry/github-actions (GitHub OIDC auth).
+#
+# One-time setup: add an npm automation token as the repository secret NPM_TOKEN.
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # MCP Registry OIDC login + npm provenance
+      contents: write # create the GitHub release
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      - name: Check the tag matches package.json, server.json and the bundle manifest
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          for v in "$(node -p "require('./package.json').version")" \
+                   "$(node -p "require('./server.json').version")" \
+                   "$(node -p "require('./server.json').packages[0].version")" \
+                   "$(node -p "require('./mcpb/manifest.json').version")"; do
+            [ "$v" = "$TAG" ] || { echo "Version $v does not match tag $TAG"; exit 1; }
+          done
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+      - name: Publish package to npm
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Build Claude Desktop bundle
+        run: npm run build:mcpb
+
+      - name: GitHub release with the .mcpb
+        uses: softprops/action-gh-release@v3
+        with:
+          files: '*.mcpb'
+          generate_release_notes: true
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server to MCP Registry
+        run: ./mcp-publisher publish

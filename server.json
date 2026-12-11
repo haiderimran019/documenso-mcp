@@ -1,0 +1,39 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.haiderimran019/documenso",
+  "title": "Documenso (unofficial)",
+  "description": "Unofficial Documenso e-signature server: list, draft, send and download documents.",
+  "repository": {
+    "url": "https://github.com/haiderimran019/documenso-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/haiderimran019/documenso-mcp#readme",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@haiderimran019/documenso-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "DOCUMENSO_API_TOKEN",
+          "description": "Documenso API token (Team Settings > API Tokens)",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "DOCUMENSO_BASE_URL",
+          "description": "Documenso API URL. Self-hosted: https://your-server/api/v2",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "https://app.documenso.com/api/v2"
+        }
+      ]
+    }
+  ]
+}

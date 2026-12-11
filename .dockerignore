@@ -1,0 +1,15 @@
+node_modules
+dist
+build
+coverage
+.env
+.env.*
+*.mcpb
+.git
+.github
+tests
+docs
+assets
+mcpb
+ci
+scripts

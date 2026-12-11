@@ -1,0 +1,86 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/dist/mcpb-manifest.schema.json",
+  "manifest_version": "0.3",
+  "name": "documenso-mcp",
+  "display_name": "Documenso (unofficial)",
+  "version": "0.1.0",
+  "description": "Unofficial Documenso MCP server: list, create, send and download e-signature documents. Not affiliated with Documenso.",
+  "long_description": "Work with your Documenso e-signature account from Claude. List documents and templates, check who has signed, create drafts from a template or a PDF, send a draft for signing (always asks you to confirm first), and download signed PDFs.\n\nWorks with Documenso cloud and self-hosted Documenso. **Unofficial**: this project is not affiliated with or endorsed by Documenso.",
+  "author": {
+    "name": "Haider Imran",
+    "url": "https://github.com/haiderimran019"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/haiderimran019/documenso-mcp"
+  },
+  "homepage": "https://github.com/haiderimran019/documenso-mcp",
+  "documentation": "https://github.com/haiderimran019/documenso-mcp#readme",
+  "support": "https://github.com/haiderimran019/documenso-mcp/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/stdio.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/stdio.js"],
+      "env": {
+        "DOCUMENSO_API_TOKEN": "${user_config.api_token}",
+        "DOCUMENSO_BASE_URL": "${user_config.base_url}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "documenso_list_envelopes",
+      "description": "List documents with their status, optionally filtered"
+    },
+    {
+      "name": "documenso_get_envelope",
+      "description": "Get one document's status and each recipient's signing status"
+    },
+    {
+      "name": "documenso_list_templates",
+      "description": "List templates and their recipient slots"
+    },
+    {
+      "name": "documenso_create_from_template",
+      "description": "Create a draft from a template (does not send)"
+    },
+    {
+      "name": "documenso_create_from_pdf",
+      "description": "Create a draft from a local PDF (does not send)"
+    },
+    {
+      "name": "documenso_send_envelope",
+      "description": "Send a draft for signing (emails recipients; needs confirmation)"
+    },
+    {
+      "name": "documenso_download_signed",
+      "description": "Download the signed PDF of a completed document"
+    }
+  ],
+  "user_config": {
+    "api_token": {
+      "type": "string",
+      "title": "Documenso API token",
+      "description": "Create one in Documenso under Team Settings > API Tokens. Stored securely on this computer.",
+      "sensitive": true,
+      "required": true
+    },
+    "base_url": {
+      "type": "string",
+      "title": "Documenso API URL",
+      "description": "Leave as is for Documenso cloud. Self-hosted: https://your-server/api/v2 (or http://localhost:3000/api/v2).",
+      "default": "https://app.documenso.com/api/v2",
+      "required": false
+    }
+  },
+  "keywords": ["documenso", "e-signature", "esignature", "pdf", "signing", "mcp"],
+  "license": "MIT",
+  "privacy_policies": ["https://documenso.com/privacy"],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=20.0.0" }
+  }
+}
