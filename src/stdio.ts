@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { checkConnection } from './check.js';
 import { ConfigError, loadConfig } from './config.js';
 import { createClient, createServer } from './server.js';
 
 // stdout is the MCP channel: only ever write diagnostics to stderr.
-function main(): void {
+async function main(): Promise<void> {
   let config;
   try {
     config = loadConfig();
@@ -17,9 +18,17 @@ function main(): void {
   }
 
   const client = createClient(config.apiToken, config.baseUrl);
+
+  if (process.argv.includes('--check')) {
+    const { ok, message } = await checkConnection(client, client.baseUrl);
+    console.error(`documenso-mcp: ${message}`);
+    process.exitCode = ok ? 0 : 1;
+    return;
+  }
+
   serveStdio(() => createServer({ client, mode: 'local' }), {
     onerror: (error) => console.error(`documenso-mcp: ${error.message}`),
   });
 }
 
-main();
+void main();
