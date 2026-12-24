@@ -59,9 +59,20 @@ export function recipientLine(r: Recipient): string {
   const who = r.name ? `${r.name} <${r.email}>` : r.email;
   const signed =
     r.signingStatus === 'SIGNED' ? `signed ${formatDate(r.signedAt)}` : r.signingStatus;
-  return `${who} — ${r.role}, ${signed}, ${r.sendStatus === 'SENT' ? 'sent' : 'not sent'}, ${
+  const reason = r.rejectionReason ? ` (reason: ${r.rejectionReason})` : '';
+  return `${who} — ${r.role}, ${signed}${reason}, ${r.sendStatus === 'SENT' ? 'sent' : 'not sent'}, ${
     r.readStatus === 'OPENED' ? 'opened' : 'not opened'
   }`;
+}
+
+/** Text for a list page with no rows: either past the last page, or nothing matches at all. */
+export function emptyPageText(
+  res: { count: number; totalPages: number; currentPage: number },
+  what: string,
+  noMatches: string,
+): string {
+  if (res.count === 0) return noMatches;
+  return `Page ${res.currentPage} is empty: there are ${res.count} ${what} on ${res.totalPages} page(s). Ask for a lower page number.`;
 }
 
 export function recipientSummary(r: Recipient) {
@@ -74,6 +85,7 @@ export function recipientSummary(r: Recipient) {
     sendStatus: r.sendStatus,
     readStatus: r.readStatus,
     signedAt: r.signedAt ?? null,
+    rejectionReason: r.rejectionReason ?? null,
   };
 }
 

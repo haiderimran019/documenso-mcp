@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EnvelopeStatus } from '../client/documenso.js';
-import { READ_ONLY, failFrom, formatDate, ok } from './shared.js';
+import { READ_ONLY, emptyPageText, failFrom, formatDate, ok } from './shared.js';
 import { defineTool } from './types.js';
 
 export const listEnvelopes = defineTool({
@@ -38,10 +38,12 @@ export const listEnvelopes = defineTool({
         recipientCount: e.recipients.length,
         signedCount: e.recipients.filter((r) => r.signingStatus === 'SIGNED').length,
       }));
-      const filter = input.status ? ` with status ${input.status}` : '';
+      const filter =
+        (input.status ? ` with status ${input.status}` : '') +
+        (input.query ? ` matching "${input.query}"` : '');
       const header =
         envelopes.length === 0
-          ? `No documents found${filter}.`
+          ? emptyPageText(res, `document(s)${filter}`, `No documents found${filter}.`)
           : `${res.count} document(s)${filter}. Page ${res.currentPage} of ${Math.max(res.totalPages, 1)}:`;
       const lines = envelopes.map(
         (e) =>

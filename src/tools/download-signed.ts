@@ -61,9 +61,10 @@ export const downloadSigned = defineTool({
     try {
       const e = await client.getEnvelope(envelopeId);
       if (e.status !== 'COMPLETED') {
-        const pending = e.recipients
-          .filter((r) => r.signingStatus !== 'SIGNED')
-          .map((r) => r.email);
+        const pending =
+          e.status === 'PENDING'
+            ? e.recipients.filter((r) => r.signingStatus !== 'SIGNED').map((r) => r.email)
+            : [];
         return fail(
           `"${e.title}" is ${e.status}, not COMPLETED, so there is no signed PDF yet.` +
             (pending.length ? ` Still waiting on: ${pending.join(', ')}.` : ''),

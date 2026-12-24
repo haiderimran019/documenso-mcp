@@ -96,6 +96,23 @@ describe('documenso_list_envelopes', () => {
     expect(text(r)).toBe('No documents found with status COMPLETED.');
   });
 
+  it('says a page is past the end instead of claiming there is nothing', async () => {
+    const pastEnd = { ...envelopeList([]), count: 30, currentPage: 9, totalPages: 2 };
+    const client = mockClient({ listEnvelopes: vi.fn(async () => pastEnd) });
+    const docs = await listEnvelopes.handler(ctx(client), parse(listEnvelopes, { page: 9 }));
+    expect(text(docs)).toMatch(/Page 9 is empty: there are 30 document\(s\) on 2 page\(s\)/);
+    const tpls = await listTemplates.handler(ctx(client), parse(listTemplates, { page: 9 }));
+    expect(text(tpls)).toMatch(/Page 9 is empty: there are 30 template\(s\)/);
+  });
+
+  it('names the search text when nothing matches it', async () => {
+    const client = mockClient({ listEnvelopes: vi.fn(async () => envelopeList([])) });
+    const docs = await listEnvelopes.handler(ctx(client), parse(listEnvelopes, { query: 'lease' }));
+    expect(text(docs)).toBe('No documents found matching "lease".');
+    const tpls = await listTemplates.handler(ctx(client), parse(listTemplates, { query: 'lease' }));
+    expect(text(tpls)).toMatch(/No templates match "lease"/);
+  });
+
   it('rejects perPage over 100 at the schema', () => {
     expect(() => listEnvelopes.inputSchema.parse({ perPage: 101 })).toThrow();
   });
@@ -144,6 +161,20 @@ describe('documenso_get_envelope', () => {
       status: 'PENDING',
       recipients: [{ signingStatus: 'SIGNED' }, { id: 2 }],
     });
+  });
+
+  it('shows why a recipient rejected the document', async () => {
+    const client = mockClient({
+      getEnvelope: vi.fn(async () =>
+        fullEnvelope({
+          status: 'REJECTED',
+          recipients: [recipient({ signingStatus: 'REJECTED', rejectionReason: 'Wrong price' })],
+        }),
+      ),
+    });
+    const r = await getEnvelope.handler(ctx(client), parse(getEnvelope, { envelopeId: 'e' }));
+    expect(text(r)).toContain('REJECTED (reason: Wrong price)');
+    expect(r.structuredContent).toMatchObject({ recipients: [{ rejectionReason: 'Wrong price' }] });
   });
 
   it('rejects an empty id at the schema', () => {
@@ -411,6 +442,20 @@ describe('documenso_send_envelope', () => {
   });
 });
 
+describe('documenso_send_envelope result', () => {
+  it('does not claim success when Documenso reports success: false', async () => {
+    const client = mockClient({
+      distributeEnvelope: vi.fn(async () => ({ success: false, id: 'e', recipients: [] })),
+    });
+    const r = await sendEnvelope.handler(
+      ctx(client),
+      parse(sendEnvelope, { envelopeId: 'e', confirm: true }),
+    );
+    expect(r.isError).toBe(true);
+    expect(text(r)).toMatch(/did not confirm/);
+  });
+});
+
 describe('documenso_download_signed', () => {
   it('refuses an incomplete document and downloads nothing', async () => {
     const client = mockClient({
@@ -423,6 +468,18 @@ describe('documenso_download_signed', () => {
     expect(r.isError).toBe(true);
     expect(text(r)).toMatch(/not COMPLETED.*signer@example.com/);
     expect(client.downloadEnvelopeItem).not.toHaveBeenCalled();
+  });
+
+  it('does not say it is waiting on people when the document was rejected', async () => {
+    const client = mockClient({
+      getEnvelope: vi.fn(async () => fullEnvelope({ status: 'REJECTED' })),
+    });
+    const r = await downloadSigned.handler(
+      ctx(client),
+      parse(downloadSigned, { envelopeId: 'envelope_abc' }),
+    );
+    expect(text(r)).toMatch(/REJECTED, not COMPLETED/);
+    expect(text(r)).not.toMatch(/waiting on/);
   });
 
   it('saves the signed PDF and never overwrites', async () => {
