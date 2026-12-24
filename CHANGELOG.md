@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `--check`: tests the token and URL with one read-only request, then exits.
+- `documenso_get_envelope` shows why a recipient rejected a document.
+
+### Fixed
+
+- The 30 second timeout now also covers reading the response, not only waiting for it to start.
+- A page past the end of a list says so, instead of claiming there are no documents or templates.
+- `documenso_send_envelope` no longer reports success when Documenso answers `success: false`.
+- `documenso_download_signed` no longer says it is waiting on people for rejected or cancelled
+  documents.
+- Error messages leave out raw HTML when the base URL points at a web page.
+
 ## [0.1.0] - 2026-12-11
 
 First public release. Unofficial; not affiliated with Documenso.
