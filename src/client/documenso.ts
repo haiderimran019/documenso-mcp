@@ -109,7 +109,13 @@ export class DocumensoClient implements DocumensoApi {
     return this.#token ? text.split(this.#token).join('[redacted]') : text;
   }
 
-  async #send(method: 'GET' | 'POST', path: string, opts: RequestOptions = {}): Promise<Response> {
+  /** Sends a request and reads its body with `read`. The timeout covers both steps. */
+  async #send<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    opts: RequestOptions,
+    read: (res: Response) => Promise<T>,
+  ): Promise<T> {
     const url = new URL(this.#baseUrl + path);
     for (const [key, value] of Object.entries(opts.query ?? {})) {
       if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
@@ -129,10 +135,12 @@ export class DocumensoClient implements DocumensoApi {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.#timeoutMs);
-    let res: Response;
     try {
-      res = await this.#fetch(url, { method, headers, body, signal: controller.signal });
+      const res = await this.#fetch(url, { method, headers, body, signal: controller.signal });
+      if (!res.ok) throw await this.#toError(res, method, path);
+      return await read(res);
     } catch (err) {
+      if (err instanceof DocumensoError) throw err;
       if (controller.signal.aborted) {
         throw new DocumensoError(
           `Documenso did not respond within ${this.#timeoutMs / 1000} seconds (${method} ${path}). ` +
@@ -151,9 +159,6 @@ export class DocumensoClient implements DocumensoApi {
     } finally {
       clearTimeout(timer);
     }
-
-    if (!res.ok) throw await this.#toError(res, method, path);
-    return res;
   }
 
   async #toError(res: Response, method: string, path: string): Promise<DocumensoError> {
@@ -164,7 +169,8 @@ export class DocumensoClient implements DocumensoApi {
         const parsed = ErrorBodySchema.safeParse(JSON.parse(text));
         detail = parsed.success ? (parsed.data.message ?? '') : '';
       } catch {
-        detail = text.slice(0, 300);
+        // A web page here means the URL is wrong; its HTML would only be noise.
+        detail = text.trimStart().startsWith('<') ? '' : text.slice(0, 300);
       }
     } catch {
       // ignore unreadable bodies
@@ -226,17 +232,20 @@ export class DocumensoClient implements DocumensoApi {
     schema: S,
     method: 'GET' | 'POST',
     path: string,
-    opts?: RequestOptions,
+    opts: RequestOptions = {},
   ): Promise<z.infer<S>> {
-    const res = await this.#send(method, path, opts);
+    const { status, text } = await this.#send(method, path, opts, async (res) => ({
+      status: res.status,
+      text: await res.text(),
+    }));
     let data: unknown;
     try {
-      data = await res.json();
+      data = JSON.parse(text);
     } catch {
       throw new DocumensoError(
         `Documenso sent a response that is not JSON for ${method} ${path}. ` +
           'Is DOCUMENSO_BASE_URL pointing at the API (it should end with /api/v2)?',
-        res.status,
+        status,
         'INVALID_RESPONSE',
       );
     }
@@ -249,7 +258,7 @@ export class DocumensoClient implements DocumensoApi {
       throw new DocumensoError(
         `Documenso's response for ${method} ${path} had an unexpected shape (${issues}). ` +
           'The API may have changed; please report this.',
-        res.status,
+        status,
         'INVALID_RESPONSE',
       );
     }
@@ -307,12 +316,16 @@ export class DocumensoClient implements DocumensoApi {
     version: 'original' | 'signed' | 'pending' = 'signed',
   ): Promise<Uint8Array> {
     const path = `/envelope/item/${encodeURIComponent(envelopeItemId)}/download`;
-    const res = await this.#send('GET', path, { query: { version } });
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    const { status, bytes } = await this.#send(
+      'GET',
+      path,
+      { query: { version } },
+      async (res) => ({ status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) }),
+    );
     if (!isPdf(bytes)) {
       throw new DocumensoError(
         `Documenso did not return a PDF for ${path} (version=${version}).`,
-        res.status,
+        status,
         'INVALID_RESPONSE',
       );
     }

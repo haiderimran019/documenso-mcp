@@ -1,3 +1,5 @@
+import { createServer as createHttpServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import { DocumensoClient, DocumensoError } from '../../src/client/documenso.js';
 import { envelopeList, fullEnvelope, PDF_BYTES } from './fixtures.js';
@@ -97,6 +99,14 @@ describe('DocumensoClient', () => {
     expect(err.message).toContain('Envelope not found');
   });
 
+  it('leaves HTML out of the error when the base URL points at a web page', async () => {
+    const client = makeClient(
+      (async () => new Response('<!DOCTYPE html><html></html>', { status: 404 })) as typeof fetch,
+    );
+    const err = await catchError(client.listEnvelopes());
+    expect(err.message).toMatch(/ends with \/api\/v2\.$/);
+  });
+
   it('maps 429 to a rate-limit message', async () => {
     const client = makeClient(
       (async () => new Response('slow down', { status: 429 })) as typeof fetch,
@@ -118,6 +128,27 @@ describe('DocumensoClient', () => {
     const err = await catchError(client.listEnvelopes());
     expect(err.code).toBe('TIMEOUT');
     expect(err.message).toMatch(/did not respond/);
+  });
+
+  it('times out when the server starts a reply but never finishes it', async () => {
+    const server = createHttpServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.write('{"data":[');
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const client = new DocumensoClient({
+        apiToken: TOKEN,
+        baseUrl: `http://127.0.0.1:${port}`,
+        timeoutMs: 100,
+      });
+      expect((await catchError(client.listEnvelopes())).code).toBe('TIMEOUT');
+      expect((await catchError(client.downloadEnvelopeItem('item_1'))).code).toBe('TIMEOUT');
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   it('reports network failures without the token', async () => {

@@ -42,14 +42,12 @@ export const EnvelopeSummarySchema = z.looseObject({
   completedAt: z.string().nullish(),
   recipients: z.array(RecipientSchema),
 });
-export type EnvelopeSummary = z.infer<typeof EnvelopeSummarySchema>;
 
 export const EnvelopeItemSchema = z.looseObject({
   id: z.string(),
   title: z.string(),
   order: z.number(),
 });
-export type EnvelopeItem = z.infer<typeof EnvelopeItemSchema>;
 
 export const EnvelopeSchema = EnvelopeSummarySchema.extend({
   envelopeItems: z.array(EnvelopeItemSchema),

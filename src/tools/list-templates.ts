@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { READ_ONLY, failFrom, ok } from './shared.js';
+import { READ_ONLY, emptyPageText, failFrom, ok } from './shared.js';
 import { defineTool } from './types.js';
 
 export const listTemplates = defineTool({
@@ -36,7 +36,10 @@ export const listTemplates = defineTool({
           })),
       }));
       if (templates.length === 0) {
-        return ok('No templates found. Create one in Documenso under Templates, then try again.', {
+        const none = input.query
+          ? `No templates match "${input.query}". Try other words, or leave out the search.`
+          : 'No templates found. Create one in Documenso under Templates, then try again.';
+        return ok(emptyPageText(res, 'template(s)', none), {
           templates: [],
           page: res.currentPage,
           totalPages: res.totalPages,

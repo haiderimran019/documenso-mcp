@@ -52,6 +52,12 @@ export const sendEnvelope = defineTool({
       }
 
       const res = await client.distributeEnvelope(e.id);
+      if (!res.success) {
+        return fail(
+          `Documenso did not confirm that "${e.title}" was sent. ` +
+            'Check its status with documenso_get_envelope before trying again.',
+        );
+      }
       const recipients = res.recipients.map((r) => ({
         id: r.id,
         name: r.name,
